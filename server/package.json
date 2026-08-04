@@ -1,0 +1,20 @@
+{
+  "name": "diy-camera-mock",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mock camera. Emits exactly what the real DIY camera will emit over WiFi — see docs/protocol.md",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node src/index.js",
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "sharp": "^0.33.5",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -4,10 +4,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { captureStill } from './src/camera/capture';
 import { useCameraStream } from './src/camera/useCameraStream';
 import { PRESETS } from './src/style/presets';
 import type { Recipe } from './src/style/recipe';
-import { saveStyledCapture } from './src/style/save';
+import { saveStyledCaptureToLibrary } from './src/style/save';
 import { ConnectScreen } from './src/ui/ConnectScreen';
 import { PresetStrip } from './src/ui/PresetStrip';
 import { StatusLabel } from './src/ui/StatusLabel';
@@ -20,20 +21,19 @@ const CONTROLS_TIMEOUT_MS = 5000;
 const MESSAGE_TIMEOUT_MS = 3000;
 
 export default function App() {
-  const { state, frame, status, connectTo } = useCameraStream();
+  const { state, frame, status, host, connectTo } = useCameraStream();
   const [recipe, setRecipe] = useState<Recipe>(PRESETS[0]);
   const [renderFps, setRenderFps] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [pipelineError, setPipelineError] = useState<string | null>(null);
+  // Gates the shutter: a still capture is a mode switch on real hardware plus a full-resolution
+  // network transfer, seconds rather than the instant "grab the current frame" this replaced —
+  // and the server only holds one capture in flight at a time.
+  const [capturing, setCapturing] = useState(false);
 
   const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // The freshest frame, kept out of state so the shutter can reach it without making every
-  // arriving frame a dependency of the capture callback.
-  const latestBytes = useRef<Uint8Array | null>(null);
-  latestBytes.current = frame?.bytes ?? null;
 
   // Landscape, always — a camera has one orientation and turning the phone should not reframe
   // the shot. lockAsync is what actually enforces this: the app.json setting covers a standalone
@@ -74,21 +74,30 @@ export default function App() {
     [showControls]
   );
 
-  const handleCapture = useCallback(() => {
-    const bytes = latestBytes.current;
-    if (!bytes) {
-      flashMessage('No frame to capture');
+  const handleCapture = useCallback(async () => {
+    if (capturing) return; // the server holds one capture in flight at a time; so do we
+    if (!host) {
+      flashMessage('No camera connected');
       return;
     }
 
+    setCapturing(true);
+    setMessage('Capturing…');
+    showControls();
+
     try {
-      const saved = saveStyledCapture(bytes, recipe, { iso: status?.state.iso });
-      flashMessage(`${saved.name} · ${saved.width}×${saved.height} · ${Math.round(saved.bytes / 1024)} kB · ${saved.recipeName}`);
+      // Full sensor resolution from the camera's own ISP, not the downscaled preview stream —
+      // see docs/protocol.md §"POST /capture/still". Real exposure metadata rides along with it,
+      // measured at the moment of this exposure rather than the live preview's last status tick.
+      const still = await captureStill(host);
+      const saved = await saveStyledCaptureToLibrary(still.bytes, recipe, { iso: still.metadata?.iso });
+      flashMessage(`Saved to Camera Roll · ${saved.width}×${saved.height} · ${Math.round(saved.bytes / 1024)} kB · ${saved.recipeName}`);
     } catch (error) {
       flashMessage(`Capture failed: ${error instanceof Error ? error.message : 'unknown'}`);
+    } finally {
+      setCapturing(false);
     }
-    showControls();
-  }, [recipe, status, flashMessage, showControls]);
+  }, [capturing, host, recipe, flashMessage, showControls]);
 
   // Painted-frames-per-second, owned by the Viewfinder because only it knows when a frame
   // actually reached the screen. Updated once a second, and the callback must stay stable or
@@ -137,6 +146,7 @@ export default function App() {
                 active={recipe}
                 onSelect={handleSelect}
                 onCapture={handleCapture}
+                capturing={capturing}
                 message={message}
               />
             ) : null}

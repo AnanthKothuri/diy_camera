@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Recipe } from '../style/recipe';
@@ -10,6 +10,8 @@ interface Props {
   active: Recipe;
   onSelect: (recipe: Recipe) => void;
   onCapture: () => void;
+  /** A still capture is in flight — a mode switch and a full-resolution transfer, not instant. */
+  capturing: boolean;
   /** Transient line under the strip — the saved filename, or why it failed. */
   message: string | null;
 }
@@ -22,7 +24,7 @@ interface Props {
  * rather than on the always-visible layer for the same reason — a camera you are composing with
  * should show you the picture, not the buttons.
  */
-export function PresetStrip({ presets, active, onSelect, onCapture, message }: Props) {
+export function PresetStrip({ presets, active, onSelect, onCapture, capturing, message }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -61,8 +63,17 @@ export function PresetStrip({ presets, active, onSelect, onCapture, message }: P
           })}
         </ScrollView>
 
-        <Pressable onPress={onCapture} style={styles.shutter} hitSlop={10}>
-          <View style={styles.shutterInner} />
+        <Pressable
+          onPress={onCapture}
+          disabled={capturing}
+          style={[styles.shutter, capturing && styles.shutterBusy]}
+          hitSlop={10}
+        >
+          {capturing ? (
+            <ActivityIndicator color={colors.text} />
+          ) : (
+            <View style={styles.shutterInner} />
+          )}
         </Pressable>
       </View>
     </View>
@@ -124,6 +135,9 @@ const styles = StyleSheet.create({
     borderColor: colors.text,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  shutterBusy: {
+    opacity: 0.5,
   },
   shutterInner: {
     width: 38,

@@ -18,10 +18,12 @@
 
 import { createTestPattern } from './testpattern.js';
 import { createWebcam } from './webcam.js';
+import { createPicam } from './picam.js';
 
 const SOURCES = {
   testpattern: createTestPattern,
   webcam: createWebcam,
+  picam: createPicam,
 };
 
 export function createFrameSource(name, options) {

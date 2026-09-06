@@ -140,6 +140,22 @@ DNG is a TIFF container with a large tag surface, and writing a valid one is a m
 
 ---
 
+## `POST /capture/still`
+
+**Not part of the RAW specification above** — an additional capability of *this* camera, not a requirement every firmware must implement. A frame source only exposes it if real hardware backs it; the mock does not.
+
+The phone has no RAW ISP yet (demosaic, black level, white balance, colour matrix) — that is real, separate work (see the repo README, *Where this goes next*). Until it exists, a shutter press needs a different way to produce a full-resolution, viewable photo today: this endpoint returns whatever the camera's own ISP produces at its full sensor resolution — demosaiced and colour-corrected, exactly like the preview path, just not downscaled. It exists to be deleted (or kept alongside) the day the RAW pipeline lands; it is not the last word on capture quality.
+
+Response is `image/jpeg` — the full-resolution frame, already encoded. Exposure metadata rides in `X-Camera-Metadata`, same convention as `/capture`:
+
+```
+X-Camera-Metadata: {"iso":788,"shutter":"1/15","width":4056,"height":3040}
+```
+
+Like `/capture`, this does not interrupt the live preview — the mechanism differs (a real camera briefly reconfigures its sensor mode and switches back around one capture; nothing here is buffered ahead of time), but the guarantee is the same one **Backpressure** below states for everything else in this document: the viewfinder must not stall for a shutter press.
+
+---
+
 ## Backpressure
 
 **The camera must drop frames rather than queue them.**

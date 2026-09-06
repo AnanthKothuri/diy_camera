@@ -27,6 +27,17 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-status-bar",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "DIY Camera saves the photos you take to your camera roll.",
+          "granularPermissions": ["photo"]
+        }
+      ]
+    ]
   }
 }

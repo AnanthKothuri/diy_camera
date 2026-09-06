@@ -4,21 +4,22 @@
   "main": "index.ts",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
-    "@shopify/react-native-skia": "2.2.12",
-    "expo": "^54.0.36",
-    "expo-file-system": "~19.0.23",
-    "expo-network": "~8.0.8",
-    "expo-screen-orientation": "~9.0.9",
-    "expo-status-bar": "~3.0.9",
-    "react": "19.1.0",
-    "react-native": "0.81.5",
-    "react-native-reanimated": "~4.1.1",
-    "react-native-safe-area-context": "~5.6.0",
-    "react-native-worklets": "0.5.1"
+    "@shopify/react-native-skia": "2.6.2",
+    "expo": "57.0.20",
+    "expo-file-system": "~57.0.6",
+    "expo-media-library": "~57.0.4",
+    "expo-network": "~57.0.1",
+    "expo-screen-orientation": "~57.0.2",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-reanimated": "4.5.1",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-worklets": "0.10.1"
   },
   "devDependencies": {
-    "@types/react": "~19.1.10",
-    "typescript": "~5.9.2"
+    "@types/react": "~19.2.4",
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "start": "expo start",
@@ -26,7 +27,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test:style": "rm -rf .style-build && tsc src/style/*.ts src/camera/framing.ts --rootDir src --outDir .style-build --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --strict && node --test .style-build/style/style.test.js"
+    "test:style": "rm -rf .style-build && tsc src/style/*.ts src/camera/framing.ts --ignoreConfig --ignoreDeprecations 6.0 --types node --rootDir src --outDir .style-build --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --strict && node --test .style-build/style/style.test.js"
   },
   "private": true
 }

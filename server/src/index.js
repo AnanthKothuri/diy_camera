@@ -112,6 +112,30 @@ app.post('/capture', (req, res) => {
     .send(buffer);
 });
 
+// A real, additional capability of this specific camera — not part of the RAW spec above. See
+// docs/protocol.md §"POST /capture/still". Only a frame source that owns real hardware can serve
+// this, so it is optional per source rather than wired into every one of them.
+app.post('/capture/still', async (req, res, next) => {
+  if (!source.captureStill) {
+    res
+      .status(501)
+      .type('text/plain')
+      .send(`Frame source "${config.source}" does not support full-resolution still capture.`);
+    return;
+  }
+
+  try {
+    const { jpeg, metadata } = await source.captureStill();
+    res
+      .type('image/jpeg')
+      .set('X-Camera-Metadata', JSON.stringify(metadata))
+      .set('Access-Control-Expose-Headers', 'X-Camera-Metadata')
+      .send(jpeg);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- WebSocket preview stream ---
 
 wss.on('connection', (ws, req) => {

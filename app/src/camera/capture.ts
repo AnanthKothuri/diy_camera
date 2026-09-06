@@ -59,3 +59,44 @@ export function expectedBytes(metadata: CaptureMetadata): number {
   const RAW_HEADER_SIZE = 32;
   return RAW_HEADER_SIZE + metadata.width * metadata.height * 2;
 }
+
+/**
+ * A real photo, at whatever resolution the camera's own ISP can produce — not the downscaled
+ * preview stream. See docs/protocol.md §"POST /capture/still": this is deliberately not raw
+ * Bayer (the phone has no RAW ISP yet), just full-resolution and already demosaiced.
+ */
+export interface StillMetadata {
+  iso: number;
+  shutter: string;
+  width: number;
+  height: number;
+}
+
+export interface StillCapture {
+  bytes: Uint8Array;
+  metadata: StillMetadata | null;
+  durationMs: number;
+}
+
+export async function captureStill(host: string): Promise<StillCapture> {
+  const startedAt = Date.now();
+
+  const response = await fetch(`http://${host}:${CAMERA_PORT}/capture/still`, { method: 'POST' });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`Still capture failed: HTTP ${response.status}${detail ? ` — ${detail}` : ''}`);
+  }
+
+  let metadata: StillMetadata | null = null;
+  const raw = response.headers.get('X-Camera-Metadata');
+  if (raw) {
+    try {
+      metadata = JSON.parse(raw) as StillMetadata;
+    } catch {
+      metadata = null; // a capture with unreadable metadata is still a valid capture
+    }
+  }
+
+  const buffer = await response.arrayBuffer();
+  return { bytes: new Uint8Array(buffer), metadata, durationMs: Date.now() - startedAt };
+}

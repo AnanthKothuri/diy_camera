@@ -12,6 +12,7 @@
  */
 
 import { Directory, File, Paths } from 'expo-file-system';
+import { Asset, requestPermissionsAsync } from 'expo-media-library';
 
 import type { Recipe } from './recipe';
 import { decodeFrame, renderToBytes } from './render';
@@ -87,6 +88,60 @@ export function saveStyledCapture(
     };
   } finally {
     image.dispose();
+  }
+}
+
+export interface LibrarySave {
+  width: number;
+  height: number;
+  bytes: number;
+  recipeName: string;
+}
+
+/**
+ * Render one frame through the active recipe and save it straight to the phone's Camera Roll —
+ * the real shutter path, fed a full-resolution frame from `/capture/still` rather than the
+ * downscaled preview stream.
+ *
+ * No sidecar here, unlike saveStyledCapture: a Camera Roll asset cannot carry an arbitrary extra
+ * file alongside it, and none is needed — the styled JPEG is a complete photograph on its own
+ * (see the module doc above). The temp file below exists only because MediaLibrary's API takes
+ * a file URI rather than bytes; it is deleted the moment the asset exists in the library, so it
+ * never accumulates as a second, forgotten copy of every photo taken.
+ */
+export async function saveStyledCaptureToLibrary(
+  frameBytes: Uint8Array,
+  recipe: Recipe,
+  context: RenderContext = {}
+): Promise<LibrarySave> {
+  // Write-only, photo-only: this app never reads the library, so it should never have to ask to.
+  const permission = await requestPermissionsAsync(true, ['photo']);
+  if (!permission.granted) {
+    throw new Error('Photo library permission was not granted');
+  }
+
+  const image = decodeFrame(frameBytes);
+  if (!image) throw new Error('That frame could not be decoded');
+
+  let tempFile: File | null = null;
+  try {
+    const jpeg = renderToBytes(image, recipe, 92, context);
+
+    tempFile = new File(Paths.cache, `${timestampName()}.jpg`);
+    tempFile.create({ overwrite: true });
+    tempFile.write(jpeg);
+
+    await Asset.create(tempFile.uri);
+
+    return {
+      width: image.width(),
+      height: image.height(),
+      bytes: jpeg.length,
+      recipeName: recipe.name,
+    };
+  } finally {
+    image.dispose();
+    if (tempFile?.exists) tempFile.delete();
   }
 }
 
